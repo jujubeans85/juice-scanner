@@ -1,8 +1,8 @@
 'use strict';
 
 // The revision and SHA-256 digests are generated from the actual release files.
-const revision = '4c3708cc5955b0076faf';
-const assets = {"manifest.webmanifest": "8948669f9e1f7d090abc56ed6ec36278c3b46a79dd9466d3762820d4857fd137", "apple-touch-icon.png": "899541cf9e900c43080e57022a48a173812a81c02b11d9b583e54f68831b452f", "icon-192.png": "cb98355c3916cadfcef99960ae317f45f31a26bfa472706cf96a1c473d6a77b5", "icon-512.png": "1c5d56510bd3ffa1c4c7a4f2a7dd1e7a626526dac8ec09749e0d411b48b914ca", "index.html": "1445f2400f0b5c23a3c1047635761f4f36d6a38f55bf53fc4b44e4b9b090083b"};
+const revision = 'ed0f53d39fa781de8d21';
+const assets = {"manifest.webmanifest": "8948669f9e1f7d090abc56ed6ec36278c3b46a79dd9466d3762820d4857fd137", "apple-touch-icon.png": "899541cf9e900c43080e57022a48a173812a81c02b11d9b583e54f68831b452f", "icon-192.png": "cb98355c3916cadfcef99960ae317f45f31a26bfa472706cf96a1c473d6a77b5", "icon-512.png": "1c5d56510bd3ffa1c4c7a4f2a7dd1e7a626526dac8ec09749e0d411b48b914ca", "index.html": "2012de8b0da03137117bab6ce534922af45ec9dc0103fcd49bc6b16c5d73becf"};
 const scope = self.registration.scope;
 const cachePrefix = 'cj-track-scanner-shell:' + encodeURIComponent(scope) + ':';
 const cacheName = cachePrefix + revision;
