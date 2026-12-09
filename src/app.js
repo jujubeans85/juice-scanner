@@ -955,7 +955,7 @@
       event.target.value = '';
       const links = core.toText(exportedRows()).split('\n').filter(Boolean);
       if (!links.length) return;
-      const command = CansCommands.buildURLs(links, 'WAV', false, destination);
+      const command = CansCommands.scannerCommand(links, destination);
       $('external-hint').hidden = destination !== 'external';
       $('copy-heading').textContent = 'Paste into a-Shell · ' + plural(links.length, 'link');
       $('copy-text').value = command;

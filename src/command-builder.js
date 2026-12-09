@@ -50,6 +50,9 @@
     return buildURLs(urls(text), format, playlist);
   }
   function buildURLs(links, format = 'MP3', playlist = false, destination = 'current') {
+    return 'python3 -m yt_dlp ' + downloadOptions(format, playlist, destination) + ' -- ' + links.map(quote).join(' ');
+  }
+  function downloadOptions(format, playlist, destination) {
     const options = {
       MP3: '-x --audio-format mp3 --audio-quality 0',
       WAV: '-x --audio-format wav',
@@ -59,7 +62,38 @@
     if (!Object.hasOwn(options, format)) throw new Error('Choose a supported format.');
     const folder = format === 'VIDAUD' ? 'VIDEO' : format;
     const outputPath = destination === 'external' ? '.' : `~/Documents/CRATE/${folder}`;
-    return `python3 -m yt_dlp --no-abort-on-error --continue --retries 3 --fragment-retries 3 --no-overwrites ${playlist ? '--yes-playlist' : '--no-playlist'} ${options[format]} -P "${outputPath}" -o "%(title)s [%(id)s].%(ext)s" -- ${links.map(quote).join(' ')}`;
+    return `--no-abort-on-error --continue --retries 3 --fragment-retries 3 --no-overwrites ${playlist ? '--yes-playlist' : '--no-playlist'} ${options[format]} -P "${outputPath}" -o "%(title)s [%(id)s].%(ext)s"`;
+  }
+  // Alternate label uploads for the same recording. Start with the link chosen by the scan.
+  const versions = [
+    ['6hUkyKBsGtQ', 'ZN1HuFgqABI'],
+    ['DQf0l4c0FIA', 'XSPJdAKpjoI']
+  ].map(pair => pair.map(id => 'https://www.youtube.com/watch?v=' + id));
+  function scannerCommand(links, destination) {
+    const plan = links.map(url => {
+      const pair = versions.find(group => group.includes(url));
+      return pair ? [url, ...pair.filter(other => other !== url)] : [url];
+    });
+    if (plan.every(group => group.length === 1)) return buildURLs(links, 'WAV', false, destination);
+    // Run yt-dlp in the current Python process: a-Shell need not spawn a child shell.
+    const program = [
+      'import json, sys, yt_dlp',
+      'options = yt_dlp.parse_options(sys.argv[2:]).ydl_opts',
+      'failed = False',
+      'for group in json.loads(sys.argv[1]):',
+      '    for url in group:',
+      '        try:',
+      '            with yt_dlp.YoutubeDL(options.copy()) as ydl:',
+      '                if ydl.download([url]) == 0: break',
+      '        except yt_dlp.utils.DownloadError as error:',
+      '            print(error, file=sys.stderr)',
+      '    else:',
+      '        failed = True',
+      'sys.exit(int(failed))'
+    ].join('\n');
+    const options = downloadOptions('WAV', false, destination);
+    return 'python3 -c ' + quote('exec(' + JSON.stringify(program) + ')') + ' ' +
+      quote(JSON.stringify(plan)) + ' ' + options;
   }
   function script(text, format = 'MP3', playlist = false) {
     const command = build(text, format, playlist);
@@ -82,7 +116,7 @@
     if (!found.length) throw new Error('No web links found in the CSV.');
     return urls(found.join('\n'));
   }
-  const api = { MAX_URLS, normalizeBatch, cleanUrl, quote, inspect, urls, build, buildURLs, script, csv };
+  const api = { MAX_URLS, normalizeBatch, cleanUrl, quote, inspect, urls, build, buildURLs, scannerCommand, script, csv };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CansCommands = api;
 })(globalThis);

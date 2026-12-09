@@ -78,3 +78,35 @@ test('fallback screenshot OCR pairs eight visible titles with their credits and 
   assert.equal(c.TrackCore.toText(rows).split('\n').length,8);
   assert.equal(index.playlistText('Song A\nSong B\nSong C\nSong D'),null);
 });
+
+test('generated a-Shell command retries only a failed recording and continues after exhausted alternatives', () => {
+  const c=vm.createContext({URL});
+  vm.runInContext(component('command-builder.js'),c);
+  const dir=mkdtempSync('/tmp/juice-retry-');
+  const url=id=>'https://www.youtube.com/watch?v='+id;
+  const [a,b,c1,d,last]=['6hUkyKBsGtQ','ZN1HuFgqABI','DQf0l4c0FIA','XSPJdAKpjoI','hqxbSggZ-vI'].map(url);
+  const command=c.CansCommands.scannerCommand([a,c1,last],'external');
+  try {
+    writeFileSync(dir+'/yt_dlp.py',`import os
+from types import SimpleNamespace
+utils = SimpleNamespace(DownloadError=RuntimeError)
+def parse_options(args):
+    assert args[args.index("-P")+1]=="." and args[args.index("--audio-format")+1]=="wav"
+    return SimpleNamespace(ydl_opts={})
+class YoutubeDL:
+    def __init__(self,options): pass
+    def __enter__(self): return self
+    def __exit__(self,*args): pass
+    def download(self,urls):
+        print(urls[0])
+        return int(urls[0] in os.environ["FAIL"].split())
+`);
+    for (const [fail,expected,status] of [
+      [[],[a,c1,last],0], [[a,c1],[a,b,c1,d,last],0], [[a,b],[a,b,c1,last],1]
+    ]) {
+      const run=spawnSync('sh',['-c',command],{encoding:'utf8',env:{...process.env,PYTHONPATH:dir,FAIL:fail.join(' ')}});
+      assert.equal(run.status,status,run.stderr);
+      assert.deepEqual(run.stdout.trim().split('\n'),expected);
+    }
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});
