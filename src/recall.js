@@ -151,6 +151,22 @@
       }
       return forward.length ? {artist:first.title,title:second.title} : {artist:second.title,title:first.title};
     }
+    function playlistText(text) {
+      const lines = text.split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
+      if (lines.length < 4 || lines.some(line => /\t|https?:\/\//iu.test(line))) return null;
+      const badge = /^(?:(?:.{0,4}\bvideo\s*[•·.«:-])|[©ⓔ])\s*/iu;
+      const result = [];
+      let evidence = 0;
+      for (let i = 0; i + 1 < lines.length; i += 2) {
+        const title = lines[i], credit = lines[i+1].replace(badge,'').trim();
+        if (!credit || badge.test(title) || exactIds(title,credit).length ||
+            (i && exactIds(title,lines[i-1]).length)) return null;
+        if (credit !== lines[i+1] || exactIds(credit,title).length) evidence++;
+        result.push(credit+'\t'+title);
+      }
+      if (lines.length % 2) result.push(lines.at(-1));
+      return evidence >= 2 ? result.join('\n') : null;
+    }
     function parseAuto(text,source='',previous=[]) {
       // Re-reading an unchanged line must keep its manually corrected identity and its recording evidence.
       const saved=new Map(), protectedLines=new Set();
@@ -235,7 +251,7 @@
       }
       return [...best.values()].sort((a,b)=>b.score-a.score || a.title.localeCompare(b.title) || a.url.localeCompare(b.url)).slice(0,limit);
     }
-    return {matchRows,candidates,parseAuto};
+    return {matchRows,candidates,parseAuto,playlistText};
   }
   const api={createIndex};
   if (typeof module==='object' && module.exports) module.exports=api;

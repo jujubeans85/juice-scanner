@@ -127,6 +127,10 @@
   function readSourceText(text,layout,source) {
     const name=source?.name || '';
     const index=layout==='auto' && getCatalogIndex();
+    if (index && source?.kind === 'image') {
+      const paired = index.playlistText(text);
+      if (paired) return core.parseTracks(paired,{source:name});
+    }
     return index ? index.parseAuto(text,name,source?.rows || []) : core.parseTracks(text,{layout,source:name});
   }
   function parsedSource(source) {
@@ -888,7 +892,13 @@
   }
   function setup() {
     if(!core){$('storage-info').textContent='The scanner engine is missing. Open the complete scanner file.';return;}
-    restore();rematchAll();save();$('skip-overlaps').checked=!!state.skipOverlaps;buildLinkFields();render();
+    restore();
+    for (const source of state.sources) {
+      if (source.kind !== 'image' || source.layout !== 'auto' || !source.text || !source.rows.length) continue;
+      const untouched = source.rows.every(row => !row._edited && !platforms.some(p => row[p] || row['_omit_'+p]));
+      if (untouched && getCatalogIndex()?.playlistText(source.text) && source.rows.some(row => !row.artist)) parsedSource(source);
+    }
+    rematchAll();save();$('skip-overlaps').checked=!!state.skipOverlaps;buildLinkFields();render();
     schedulerReady=true;getStatus();
     if(state.lookupPaused && tracks().length)batchMessage('Lookup stopped. Tap Retry links to resume.');
     else scheduleLookup();

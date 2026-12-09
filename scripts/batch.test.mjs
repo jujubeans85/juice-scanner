@@ -66,3 +66,15 @@ test('CANS repairs encoded separators and hard-wrapped YouTube query lines in a 
   }
   assert.equal(c.CansCommands.normalizeBatch('https://example.com/a%0Ab'),'https://example.com/a%0Ab');
 });
+
+test('fallback screenshot OCR pairs eight visible titles with their credits and preserves the mix', () => {
+  const c=vm.createContext({URL}); c.window=c;
+  for (const file of ['track-core.js','starter.js','recall.js']) vm.runInContext(component(file),c);
+  const index=c.TrackRecall.createIndex(c.TrackStarter);
+  const raw="Paradise Circus\nMassive Attack, Hope Sandoval\nKelly Watch the Stars\nCG) Video « AIR\nBreathe\n© Télépopmusik, Angela McCluskey\nKnow by Now\nRobert Palmer\nLet Me See\n© Morcheeba\nOne of These Mornings\nMoby\nCome Undone - Comin’ Together Mix\nDuran Duran\nSummer Sun\nCommon Saints";
+  const rows=index.matchRows(c.TrackCore.parseTracks(index.playlistText(raw)));
+  assert.equal(rows.length,8);
+  assert.equal(rows[6].youtube,'https://www.youtube.com/watch?v=ct4NzUnGBgE');
+  assert.equal(c.TrackCore.toText(rows).split('\n').length,8);
+  assert.equal(index.playlistText('Song A\nSong B\nSong C\nSong D'),null);
+});

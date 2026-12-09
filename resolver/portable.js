@@ -2,6 +2,7 @@
 // The builder supplies resolveTrack from the same modules used by the hosted resolver.
 const portableCache = new Map();
 let nextMusicBrainz = 0;
+const blockedUntil = new Map();
 
 function stopped(signal) {
   if (signal?.aborted) throw new DOMException('Lookup stopped', 'AbortError');
@@ -14,6 +15,8 @@ async function portableJSON(raw, signal) {
   const key = url.href;
   const cached = portableCache.get(key);
   if (cached && cached.until > Date.now()) return cached.value;
+  const remaining = (blockedUntil.get(url.origin) || 0) - Date.now();
+  if (remaining > 0) throw Object.assign(new Error('Catalogue cooling down'), {retryAfter:Math.ceil(remaining/1000)});
   if (url.hostname === 'musicbrainz.org') {
     const wait = Math.max(0, nextMusicBrainz - Date.now());
     nextMusicBrainz = Date.now() + wait + 1100;
@@ -45,9 +48,9 @@ async function portableJSON(raw, signal) {
   }
   if (status < 200 || status >= 300 || !data) {
     const seconds = /^\d+$/.test(retry || '') ? Number(retry) : 0;
-    throw Object.assign(new Error('Catalogue unavailable'), {
-      status, retryAfter: seconds || ([429,503].includes(status) ? 30 : 0)
-    });
+    const retryAfter = seconds || (status === 429 ? 30 : 0);
+    if (retryAfter) blockedUntil.set(url.origin, Date.now() + retryAfter * 1000);
+    throw Object.assign(new Error('Catalogue unavailable'), {status, retryAfter});
   }
   if (portableCache.size >= 160) portableCache.delete(portableCache.keys().next().value);
   portableCache.set(key, {until:Date.now() + 5 * 60 * 1000, value:data});
@@ -58,6 +61,8 @@ window.TrackPortableLookup = async function (track, signal) {
   stopped(signal);
   const result = await resolveTrack({...track, env:{}, fetchJSON: url => portableJSON(url, signal)});
   stopped(signal);
+  // An available provider's matches remain usable while a different origin cools down.
+  if (result.status !== 'unavailable') result.retryAfter = 0;
   const headers = {'Content-Type':'application/json'};
   if (result.retryAfter) headers['Retry-After'] = String(result.retryAfter);
   return new Response(JSON.stringify(result), {headers, status:result.status === 'unavailable' ? 503 : 200});
