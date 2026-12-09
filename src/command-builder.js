@@ -18,7 +18,12 @@
   function quote(value) { return "'" + String(value).replace(/'/g, "'\"'\"'") + "'"; }
   function normalizeBatch(text) {
     // Recover encoded line breaks only at a boundary before a new web address.
-    return String(text).replace(/(?:%0d%0a|%0a|%0d)(?=https?:\/\/)/gi, '\n');
+    const lines = String(text)
+      .replace(/(?:%(?:25)?0d)?%(?:25)?0a(?=[ \t]*https?:\/\/)|%(?:25)?0d(?=[ \t]*https?:\/\/)/gi, '\n')
+      .replace(/[\u2028\u2029]/g, '\n');
+    // Some rich-text targets copy the visual wrap after watch? or v=.
+    return lines.replace(/(https?:\/\/(?:www\.|m\.)?youtube\.com\/watch\?)[ \t]*(?:\r?\n[ \t]*)+(?=v=)/gi, '$1')
+      .replace(/(youtube\.com\/watch\?v=)[ \t]*(?:\r?\n[ \t]*)+(?=[\w-]{11}(?:\s|&|$))/gi, '$1');
   }
   function inspect(text) {
     const result = { urls: [], errors: [], count: 0, duplicates: 0 };
@@ -42,6 +47,9 @@
     return result.urls;
   }
   function build(text, format = 'MP3', playlist = false) {
+    return buildURLs(urls(text), format, playlist);
+  }
+  function buildURLs(links, format = 'MP3', playlist = false) {
     const options = {
       MP3: '-x --audio-format mp3 --audio-quality 0',
       WAV: '-x --audio-format wav',
@@ -50,7 +58,7 @@
     };
     if (!Object.hasOwn(options, format)) throw new Error('Choose a supported format.');
     const folder = format === 'VIDAUD' ? 'VIDEO' : format;
-    return `yt-dlp --no-abort-on-error --continue --retries 3 --fragment-retries 3 --no-overwrites ${playlist ? '--yes-playlist' : '--no-playlist'} ${options[format]} -o "$HOME/Documents/CRATE/${folder}/%(title)s [%(id)s].%(ext)s" -- ${urls(text).map(quote).join(' ')}`;
+    return `python3 -m yt_dlp --no-abort-on-error --continue --retries 3 --fragment-retries 3 --no-overwrites ${playlist ? '--yes-playlist' : '--no-playlist'} ${options[format]} -P "~/Documents/CRATE/${folder}" -o "%(title)s [%(id)s].%(ext)s" -- ${links.map(quote).join(' ')}`;
   }
   function script(text, format = 'MP3', playlist = false) {
     const command = build(text, format, playlist);
@@ -73,7 +81,7 @@
     if (!found.length) throw new Error('No web links found in the CSV.');
     return urls(found.join('\n'));
   }
-  const api = { MAX_URLS, normalizeBatch, cleanUrl, quote, inspect, urls, build, script, csv };
+  const api = { MAX_URLS, normalizeBatch, cleanUrl, quote, inspect, urls, build, buildURLs, script, csv };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CansCommands = api;
 })(globalThis);

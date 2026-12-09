@@ -13,7 +13,7 @@ test('sample scan exports six literal URL lines and passes six intact arguments 
     return nodes.get(id);
   };
   let clipboard;
-  const c = vm.createContext({URL, console, $:node, navigator:{clipboard:{writeText(v){clipboard=v;}}},openDialog(){},msg(){}});
+  const c = vm.createContext({URL, console, plural:(n,label)=>n+" "+label, $:node, navigator:{clipboard:{writeText(v){clipboard=v;}}},openDialog(){},msg(){}});
   c.window=c;
   for (const file of ['track-core.js','starter.js','recall.js','command-builder.js']) vm.runInContext(component(file),c);
   c.core=c.TrackCore;
@@ -28,7 +28,9 @@ test('sample scan exports six literal URL lines and passes six intact arguments 
   assert.equal(node('copy-text').value,clipboard);
   const dir=mkdtempSync('/tmp/juice-batch-');
   const stub='#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nprintf "%s\\n" "$@"\n';
-  writeFileSync(dir+'/yt-dlp',stub,{mode:0o755});
+  assert.match(clipboard,/^python3 -m yt_dlp /);
+  assert.doesNotMatch(clipboard,/[\r\n]|&&|; \}/);
+  writeFileSync(dir+'/python3',stub,{mode:0o755});
   const run=spawnSync('sh',['-c',clipboard],{encoding:'utf8',env:{...process.env,HOME:dir,PATH:dir+':'+process.env.PATH}});
   rmSync(dir,{recursive:true,force:true});
   assert.equal(run.status,0,run.stderr);
@@ -42,4 +44,17 @@ test('home screen install and offline assets are scoped to repository path',()=>
   assert(html.includes("register('./sw.js'"));
   assert.equal(html.includes('chatgpt.site'),false);
   new vm.Script(component('portable-lookup.js'));
+});
+
+test('CANS repairs encoded separators and hard-wrapped YouTube query lines in a 12-link paste', () => {
+  const c = vm.createContext({URL});
+  vm.runInContext(component('command-builder.js'),c);
+  const ids='KHgM7mU9kCA zusPNBN1kZ4 WGjeIcjSVG8 hptgodUKoVM iPdmTmmLtp4 q4wLJiwt_Jo D5WCGh5acyY n03fU07Fw_U FDzYuXpyUTI DYNH7SdRZxo U78wNnzjCtU 2QOV7udYkEk'.split(' ');
+  const links=ids.map(id=>'https://www.youtube.com/watch?v='+id);
+  for (const sep of ['\n','\r\n','%0A','%250D%250A']) {
+    const pasted=links.map(u=>u.replace('watch?v=','watch?\nv=\n')).join(sep);
+    assert.deepEqual(Array.from(c.CansCommands.urls(pasted)),links);
+    assert.equal(c.CansCommands.build(pasted),c.CansCommands.buildURLs(links));
+  }
+  assert.equal(c.CansCommands.normalizeBatch('https://example.com/a%0Ab'),'https://example.com/a%0Ab');
 });

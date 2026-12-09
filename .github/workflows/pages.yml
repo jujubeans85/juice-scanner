@@ -21,9 +21,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m pip install Pillow
+      - run: python -m pip install Pillow yt-dlp
       - run: python scripts/build.py
       - run: node --test scripts/*.test.mjs resolver/*.test.mjs
+      - name: Check batch arguments with yt-dlp
+        run: |
+          node -e "const b=require('./src/command-builder.js'); console.log(b.build(Array.from({length:12},(_,i)=>'https://www.youtube.com/watch?v='+String(i).padStart(11,'0')).join('%0A')))" > /tmp/juice-command
+          python - <<'PYTHON'
+          import shlex, yt_dlp
+          args = shlex.split(open('/tmp/juice-command').read().strip())
+          assert args[:3] == ['python3', '-m', 'yt_dlp']
+          parsed = yt_dlp.parse_options(args[3:])
+          assert parsed.urls == [f'https://www.youtube.com/watch?v={i:011}' for i in range(12)]
+          PYTHON
       - uses: actions/configure-pages@v5
         with:
           enablement: true

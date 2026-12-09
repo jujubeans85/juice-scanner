@@ -943,12 +943,8 @@
     $('generate-command').addEventListener('click', async () => {
       const links = core.toText(exportedRows()).split('\n').filter(Boolean);
       if (!links.length) return;
-      const commands = [];
-      for (let i = 0; i < links.length; i += CansCommands.MAX_URLS) {
-        commands.push(CansCommands.build(links.slice(i, i + CansCommands.MAX_URLS).join('\n'), 'MP3'));
-      }
-      const command = 'mkdir -p "$HOME/Documents/CRATE/MP3" && { ' + commands.join('; ') + '; }';
-      $('copy-heading').textContent = 'Paste into a-Shell';
+      const command = CansCommands.buildURLs(links, 'MP3');
+      $('copy-heading').textContent = 'Paste into a-Shell · ' + plural(links.length, 'link');
       $('copy-text').value = command;
       openDialog($('copy-dialog'));
       $('copy-text').select();
