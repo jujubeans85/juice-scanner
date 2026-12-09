@@ -24,7 +24,15 @@ test('sample scan exports six literal URL lines and passes six intact arguments 
   assert.equal(links.length,6);
   const app=component('app.js');
   vm.runInContext(app.slice(app.indexOf("    $('generate-command').addEventListener"),app.indexOf('    let installPrompt;')),c);
-  await node('generate-command').click();
+  for (const [value,path] of [['external','.'],['current','~/Documents/CRATE/WAV']]) {
+    const target = {value};
+    await node('generate-command').click({target});
+    assert.equal(target.value,'');
+    assert.equal(node('external-hint').hidden,value !== 'external');
+    assert(clipboard.includes('--audio-format wav'));
+    assert(clipboard.includes('-P "'+path+'"'));
+    assert(clipboard.endsWith(links.map(c.CansCommands.quote).join(' ')));
+  }
   assert.equal(node('copy-text').value,clipboard);
   const dir=mkdtempSync('/tmp/juice-batch-');
   const stub='#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nprintf "%s\\n" "$@"\n';

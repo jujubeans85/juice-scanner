@@ -869,7 +869,7 @@
       }
       msg('Copied export.');
     }catch(_){
-      $('copy-heading').textContent='Copy export';$('copy-text').value=value;openDialog($('copy-dialog'));$('copy-text').focus();$('copy-text').select();
+      $('external-hint').hidden=true;$('copy-heading').textContent='Copy export';$('copy-text').value=value;openDialog($('copy-dialog'));$('copy-text').focus();$('copy-text').select();
     }
   }
   async function importCatalog(file) {
@@ -940,10 +940,13 @@
     document.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>closeDialog(el.closest('dialog'))));
     $('export-format').addEventListener('change',renderExport);
     $('save-links-csv').addEventListener('click',()=>download(core.linksCSV(exportedRows()),'Track-URLs.csv'));
-    $('generate-command').addEventListener('click', async () => {
+    $('generate-command').addEventListener('change', async event => {
+      const destination = event.target.value;
+      event.target.value = '';
       const links = core.toText(exportedRows()).split('\n').filter(Boolean);
       if (!links.length) return;
-      const command = CansCommands.buildURLs(links, 'MP3');
+      const command = CansCommands.buildURLs(links, 'WAV', false, destination);
+      $('external-hint').hidden = destination !== 'external';
       $('copy-heading').textContent = 'Paste into a-Shell · ' + plural(links.length, 'link');
       $('copy-text').value = command;
       openDialog($('copy-dialog'));

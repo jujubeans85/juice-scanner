@@ -49,7 +49,7 @@
   function build(text, format = 'MP3', playlist = false) {
     return buildURLs(urls(text), format, playlist);
   }
-  function buildURLs(links, format = 'MP3', playlist = false) {
+  function buildURLs(links, format = 'MP3', playlist = false, destination = 'current') {
     const options = {
       MP3: '-x --audio-format mp3 --audio-quality 0',
       WAV: '-x --audio-format wav',
@@ -58,7 +58,8 @@
     };
     if (!Object.hasOwn(options, format)) throw new Error('Choose a supported format.');
     const folder = format === 'VIDAUD' ? 'VIDEO' : format;
-    return `python3 -m yt_dlp --no-abort-on-error --continue --retries 3 --fragment-retries 3 --no-overwrites ${playlist ? '--yes-playlist' : '--no-playlist'} ${options[format]} -P "~/Documents/CRATE/${folder}" -o "%(title)s [%(id)s].%(ext)s" -- ${links.map(quote).join(' ')}`;
+    const outputPath = destination === 'external' ? '.' : `~/Documents/CRATE/${folder}`;
+    return `python3 -m yt_dlp --no-abort-on-error --continue --retries 3 --fragment-retries 3 --no-overwrites ${playlist ? '--yes-playlist' : '--no-playlist'} ${options[format]} -P "${outputPath}" -o "%(title)s [%(id)s].%(ext)s" -- ${links.map(quote).join(' ')}`;
   }
   function script(text, format = 'MP3', playlist = false) {
     const command = build(text, format, playlist);
